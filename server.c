@@ -9,9 +9,51 @@
 
 #define BUFFER_LEN 1024
 
+int client_handler(int client_sock) {
+        FILE *resp = fopen("index.html", "r");
+        char index_page[2048];
+        char buffer[BUFFER_LEN] = {0};
+
+        if (resp != NULL) {
+                size_t index_len = fread(index_page, sizeof(char), sizeof(index_page) - 1, resp);
+                index_page[index_len] = '\0';
+        } else {
+                printf("Error opening file\n");
+                exit(EXIT_FAILURE);
+        }
+
+        char http_response[4096] = 
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: text/html\r\n"
+        "Connection: close\r\n"
+        "\r\n";
+
+        strcat(http_response, index_page);
+        
+        fclose(resp);
+
+        struct sockaddr_storage client_addr;
+        socklen_t client_addr_len = sizeof(client_addr);
+
+        while(1) {
+                printf("Waiting for request\n");
+                
+                int clientfd = accept(client_sock, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
+
+                read(clientfd, buffer, BUFFER_LEN);
+                printf("Read request: %s", buffer);
+
+                write(clientfd, http_response, strlen(http_response));
+
+                close(clientfd);
+                memset(buffer, 0, BUFFER_LEN);
+
+                sleep(1);
+        }
+}
+
 int main(int argc, char *argv[]) {
         struct addrinfo hints, *res;
-        char buffer[BUFFER_LEN] = {0};
 
         memset(&hints, 0, sizeof(hints));
         hints.ai_family = AF_INET;
@@ -41,32 +83,6 @@ int main(int argc, char *argv[]) {
                 exit(EXIT_FAILURE);
         }
 
-        const char *http_response = 
-        "HTTP/1.1 200 OK\r\n"
-        "Content-Type: text/html\r\n"
-        "Connection: close\r\n"
-        "\r\n"
-        "<!DOCTYPE html>"
-        "<html><head><title>C Server</title></head>"
-        "<body><h1>Hello from localhost in C!</h1></body>"
-        "</html>";
+        client_handler(sockfd);
 
-        struct sockaddr_storage client_addr;
-        socklen_t client_addr_len = sizeof(client_addr);
-
-        while(1) {
-                printf("Waiting for request\n");
-                
-                int clientfd = accept(sockfd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
-
-                read(clientfd, buffer, BUFFER_LEN);
-                printf("Read request: %s", buffer);
-
-                write(clientfd, http_response, strlen(http_response));
-
-                close(clientfd);
-                memset(buffer, 0, BUFFER_LEN);
-
-                sleep(1);
-        }
 }
