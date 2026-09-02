@@ -19,7 +19,7 @@ int client_handler(int client_sock) {
                 index_page[index_len] = '\0';
         } else {
                 printf("Error opening file\n");
-                exit(EXIT_FAILURE);
+                return -1;
         }
 
         char http_response[4096] = 
